@@ -1,0 +1,122 @@
+import json
+import subprocess
+import sys
+from datetime import datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+
+ROOT = Path(__file__).resolve().parents[2]
+QUEUE_PATH = Path(".github/binary-tree-queue.json")
+WORKFLOW_PATH = Path(".github/workflows/binary-tree-commit.yml")
+SCRIPT_PATH = Path(".github/scripts/publish_binary_tree_item.py")
+TIMEZONE = ZoneInfo("Asia/Ho_Chi_Minh")
+TARGET_PREFIX = Path("500_Bai_code_thieu_nhi/Binary Tree")
+
+
+def git(*arguments):
+    try:
+        return subprocess.run(
+            ["git", *arguments],
+            cwd=ROOT,
+            check=True,
+            text=True,
+            capture_output=True,
+        ).stdout.strip()
+    except subprocess.CalledProcessError as loi:
+        thong_bao = loi.stderr.strip() or str(loi)
+        raise RuntimeError(thong_bao) from loi
+
+
+def commit_time():
+    commit_timestamp = git("log", "-1", "--format=%cI", "--", str(QUEUE_PATH))
+    if not commit_timestamp:
+        raise RuntimeError("Khong tim thay commit khoi tao hang doi.")
+    return datetime.fromisoformat(commit_timestamp)
+
+
+def first_due_time():
+    return commit_time() + timedelta(hours=2)
+
+
+def valid_target(relative_path):
+    duong_dan = Path(relative_path)
+    if duong_dan.is_absolute() or ".." in duong_dan.parts:
+        return False
+    if duong_dan.parent != TARGET_PREFIX:
+        return False
+    ten_tap_tin = duong_dan.name
+    if ten_tap_tin.startswith("Bai") and ten_tap_tin.endswith(".c"):
+        return ten_tap_tin[3:-2].isdigit() and 1 <= int(ten_tap_tin[3:-2]) <= 10
+    if ten_tap_tin.startswith("README_Bai") and ten_tap_tin.endswith(".md"):
+        return ten_tap_tin[10:-3].isdigit() and 1 <= int(ten_tap_tin[10:-3]) <= 10
+    return False
+
+
+def publish_next():
+    bay_gio = datetime.now(TIMEZONE)
+    with (ROOT / QUEUE_PATH).open(encoding="utf-8") as tep_hang_doi:
+        hang_doi = json.load(tep_hang_doi)
+    cac_tap_tin = hang_doi["files"]
+    if not cac_tap_tin:
+        print("Hang doi da het.")
+        return
+
+    gio_commit_tiep = hang_doi.get("next_commit_at")
+    if gio_commit_tiep is None:
+        gio_commit_tiep = first_due_time()
+    else:
+        gio_commit_tiep = datetime.fromisoformat(gio_commit_tiep)
+    if bay_gio < gio_commit_tiep:
+        print(f"Chua den gio commit tiep theo: {gio_commit_tiep.isoformat()}.")
+        return
+
+    tap_tin = cac_tap_tin.pop(0)
+    duong_dan = tap_tin["path"]
+    if not valid_target(duong_dan):
+        raise ValueError(f"Duong dan tap tin khong hop le: {duong_dan}")
+
+    duong_dan_day_du = ROOT / duong_dan
+    if duong_dan_day_du.exists():
+        raise FileExistsError(f"Tap tin da ton tai, khong ghi de: {duong_dan}")
+    duong_dan_day_du.parent.mkdir(parents=True, exist_ok=True)
+    duong_dan_day_du.write_text(tap_tin["content"], encoding="utf-8")
+
+    if cac_tap_tin:
+        hang_doi["next_commit_at"] = (
+            bay_gio + timedelta(hours=2)
+        ).isoformat()
+        (ROOT / QUEUE_PATH).write_text(
+            json.dumps(hang_doi, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+    else:
+        (ROOT / QUEUE_PATH).unlink()
+        (ROOT / WORKFLOW_PATH).unlink()
+        (ROOT / SCRIPT_PATH).unlink()
+
+    git("add", "--", duong_dan)
+    if cac_tap_tin:
+        git("add", "--", str(QUEUE_PATH))
+    else:
+        git("add", "-u", "--", ".github")
+
+    git("config", "user.name", "github-actions[bot]")
+    git("config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com")
+    git(
+        "commit",
+        "-m",
+        f"Add Binary Tree {Path(duong_dan).name}",
+        "-m",
+        "Co-authored-by: copilot-swe-agent[bot] <198982749+Copilot@users.noreply.github.com>",
+    )
+    git("push", "origin", "HEAD:master")
+    print(f"Da commit {duong_dan}.")
+
+
+if __name__ == "__main__":
+    try:
+        publish_next()
+    except (OSError, ValueError, RuntimeError, KeyError) as loi:
+        print(f"Loi khi cap nhat hang doi: {loi}", file=sys.stderr)
+        raise

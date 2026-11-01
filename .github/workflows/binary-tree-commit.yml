@@ -1,0 +1,25 @@
+name: Binary Tree queued commits
+
+on:
+  schedule:
+    - cron: "0 */2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: binary-tree-queued-commits
+  cancel-in-progress: false
+
+jobs:
+  publish-next-file:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the default branch
+        uses: actions/checkout@v4
+        with:
+          ref: master
+      - name: Publish the next due file
+        run: python3 .github/scripts/publish_binary_tree_item.py
