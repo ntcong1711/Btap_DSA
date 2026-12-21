@@ -1,6 +1,7 @@
 import json
 import subprocess
 import sys
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -62,7 +63,7 @@ def valid_target(relative_path):
     return False
 
 
-def publish_next():
+def publish_next(wait_until_due=False):
     bay_gio = datetime.now(TIMEZONE)
     with (ROOT / QUEUE_PATH).open(encoding="utf-8") as tep_hang_doi:
         hang_doi = json.load(tep_hang_doi)
@@ -76,9 +77,14 @@ def publish_next():
         gio_commit_tiep = first_due_time(cac_tap_tin[0]["path"])
     else:
         gio_commit_tiep = datetime.fromisoformat(gio_commit_tiep)
-    if bay_gio < gio_commit_tiep:
-        print(f"Chua den gio commit tiep theo: {gio_commit_tiep.isoformat()}.")
-        return
+    while bay_gio < gio_commit_tiep:
+        if not wait_until_due:
+            print(f"Chua den gio commit tiep theo: {gio_commit_tiep.isoformat()}.")
+            return
+        giay_con_lai = (gio_commit_tiep - bay_gio).total_seconds()
+        print(f"Cho den gio commit tiep theo: {gio_commit_tiep.isoformat()}.")
+        time.sleep(min(60, max(1, giay_con_lai)))
+        bay_gio = datetime.now(TIMEZONE)
 
     tap_tin = cac_tap_tin.pop(0)
     duong_dan = tap_tin["path"]
@@ -125,7 +131,9 @@ def publish_next():
 
 if __name__ == "__main__":
     try:
-        publish_next()
+        if len(sys.argv) > 2 or (len(sys.argv) == 2 and sys.argv[1] != "--wait"):
+            raise ValueError("Tham so hop le duy nhat la --wait.")
+        publish_next(wait_until_due=sys.argv[1:] == ["--wait"])
     except (OSError, ValueError, RuntimeError, KeyError) as loi:
         print(f"Loi khi cap nhat hang doi: {loi}", file=sys.stderr)
         raise
