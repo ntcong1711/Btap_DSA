@@ -35,8 +35,14 @@ def commit_time():
     return datetime.fromisoformat(commit_timestamp)
 
 
-def first_due_time():
-    return commit_time() + timedelta(hours=2)
+def wait_before_file(relative_path):
+    if Path(relative_path).name.startswith("README_Bai"):
+        return timedelta(minutes=30)
+    return timedelta(hours=2)
+
+
+def first_due_time(relative_path):
+    return commit_time() + wait_before_file(relative_path)
 
 
 def valid_target(relative_path):
@@ -64,7 +70,7 @@ def publish_next():
 
     gio_commit_tiep = hang_doi.get("next_commit_at")
     if gio_commit_tiep is None:
-        gio_commit_tiep = first_due_time()
+        gio_commit_tiep = first_due_time(cac_tap_tin[0]["path"])
     else:
         gio_commit_tiep = datetime.fromisoformat(gio_commit_tiep)
     if bay_gio < gio_commit_tiep:
@@ -84,7 +90,7 @@ def publish_next():
 
     if cac_tap_tin:
         hang_doi["next_commit_at"] = (
-            bay_gio + timedelta(hours=2)
+            bay_gio + wait_before_file(cac_tap_tin[0]["path"])
         ).isoformat()
         (ROOT / QUEUE_PATH).write_text(
             json.dumps(hang_doi, ensure_ascii=False, indent=2) + "\n",
