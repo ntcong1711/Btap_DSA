@@ -1,4 +1,4 @@
-name: Binary Tree queued commits
+name: Binary Tree and BST queued commits
 
 on:
   schedule:

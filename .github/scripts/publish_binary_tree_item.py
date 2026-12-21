@@ -11,7 +11,10 @@ QUEUE_PATH = Path(".github/binary-tree-queue.json")
 WORKFLOW_PATH = Path(".github/workflows/binary-tree-commit.yml")
 SCRIPT_PATH = Path(".github/scripts/publish_binary_tree_item.py")
 TIMEZONE = ZoneInfo("Asia/Ho_Chi_Minh")
-TARGET_PREFIX = Path("500_Bai_code_thieu_nhi/Binary Tree")
+TARGET_PREFIXES = {
+    Path("500_Bai_code_thieu_nhi/Binary Tree"),
+    Path("500_Bai_code_thieu_nhi/BST"),
+}
 
 
 def git(*arguments):
@@ -49,7 +52,7 @@ def valid_target(relative_path):
     duong_dan = Path(relative_path)
     if duong_dan.is_absolute() or ".." in duong_dan.parts:
         return False
-    if duong_dan.parent != TARGET_PREFIX:
+    if duong_dan.parent not in TARGET_PREFIXES:
         return False
     ten_tap_tin = duong_dan.name
     if ten_tap_tin.startswith("Bai") and ten_tap_tin.endswith(".c"):
