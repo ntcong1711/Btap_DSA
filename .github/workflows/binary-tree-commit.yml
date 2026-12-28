@@ -1,15 +1,10 @@
 name: Binary Tree and BST queued commits
 
 on:
-  schedule:
-    - cron: "*/5 * * * *"
   workflow_dispatch:
-  workflow_run:
-    workflows: ["Binary Tree and BST queued commits"]
-    types: [completed]
-    branches: [master]
 
 permissions:
+  actions: write
   contents: write
 
 concurrency:
@@ -18,9 +13,7 @@ concurrency:
 
 jobs:
   publish-next-file:
-    if: >-
-      github.ref == 'refs/heads/master' &&
-      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     steps:
       - name: Check out the default branch
@@ -28,10 +21,12 @@ jobs:
         with:
           ref: master
           fetch-depth: 0
-      - name: Publish the next due file
+      - name: Wait for the next due file and publish it
+        run: python3 .github/scripts/publish_binary_tree_item.py --wait
+      - name: Dispatch the next queued commit
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [ "$GITHUB_EVENT_NAME" = "workflow_run" ]; then
-            python3 .github/scripts/publish_binary_tree_item.py --wait
-          else
-            python3 .github/scripts/publish_binary_tree_item.py
+          if [ -f .github/binary-tree-queue.json ]; then
+            gh workflow run binary-tree-commit.yml --ref master
           fi
