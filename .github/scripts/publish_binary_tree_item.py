@@ -130,13 +130,18 @@ def publish_next(wait_until_due=False):
 
     git("config", "user.name", "github-actions[bot]")
     git("config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com")
+    thongDiepCommit = (
+        "Update"
+        if any(Path(duong_dan).suffix == ".c" for duong_dan in cacDuongDan)
+        else f"Add queued files: {', '.join(Path(duong_dan).name for duong_dan in cacDuongDan)}"
+    )
     git(
         "commit",
-        "-m",
-        f"Add queued files: {', '.join(Path(duong_dan).name for duong_dan in cacDuongDan)}",
+        "-m", thongDiepCommit,
         "-m",
         "Co-authored-by: copilot-swe-agent[bot] <198982749+Copilot@users.noreply.github.com>",
     )
+    git("pull", "--rebase", "origin", "master")
     git("push", "origin", "HEAD:master")
     print(f"Da commit {len(cacDuongDan)} tap tin: {', '.join(cacDuongDan)}.")
 
