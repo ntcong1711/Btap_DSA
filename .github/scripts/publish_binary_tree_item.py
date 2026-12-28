@@ -80,7 +80,7 @@ def publish_next(wait_until_due=False):
 
     gio_commit_tiep = hang_doi.get("next_commit_at")
     if gio_commit_tiep is None:
-        gio_commit_tiep = commit_time() + timedelta(minutes=30)
+        gio_commit_tiep = commit_time() + timedelta(minutes=15)
     else:
         gio_commit_tiep = datetime.fromisoformat(gio_commit_tiep)
     while bay_gio < gio_commit_tiep:
@@ -111,7 +111,7 @@ def publish_next(wait_until_due=False):
 
     if cac_tap_tin:
         hang_doi["next_commit_at"] = (
-            bay_gio + timedelta(minutes=30)
+            bay_gio + timedelta(minutes=15)
         ).isoformat()
         (ROOT / QUEUE_PATH).write_text(
             json.dumps(hang_doi, ensure_ascii=False, indent=2) + "\n",
