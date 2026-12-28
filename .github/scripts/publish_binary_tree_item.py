@@ -1,4 +1,5 @@
 import json
+import secrets
 import subprocess
 import sys
 import time
@@ -40,16 +41,6 @@ def commit_time():
     return datetime.fromisoformat(commit_timestamp)
 
 
-def wait_before_file(relative_path):
-    if Path(relative_path).name.startswith("README_Bai"):
-        return timedelta(minutes=30)
-    return timedelta(hours=2)
-
-
-def first_due_time(relative_path):
-    return commit_time() + wait_before_file(relative_path)
-
-
 def valid_target(relative_path):
     duong_dan = Path(relative_path)
     if duong_dan.is_absolute() or ".." in duong_dan.parts:
@@ -64,6 +55,20 @@ def valid_target(relative_path):
     return False
 
 
+def choose_batch_size(file_count):
+    if file_count < 1:
+        raise ValueError("Hang doi phai co it nhat mot tap tin.")
+    if file_count == 1:
+        return 1
+    if file_count <= 5:
+        return file_count
+
+    batch_size = 2 + secrets.randbelow(4)
+    if file_count - batch_size == 1:
+        batch_size -= 1
+    return batch_size
+
+
 def publish_next(wait_until_due=False):
     bay_gio = datetime.now(TIMEZONE)
     with (ROOT / QUEUE_PATH).open(encoding="utf-8") as tep_hang_doi:
@@ -75,7 +80,7 @@ def publish_next(wait_until_due=False):
 
     gio_commit_tiep = hang_doi.get("next_commit_at")
     if gio_commit_tiep is None:
-        gio_commit_tiep = first_due_time(cac_tap_tin[0]["path"])
+        gio_commit_tiep = commit_time() + timedelta(minutes=30)
     else:
         gio_commit_tiep = datetime.fromisoformat(gio_commit_tiep)
     while bay_gio < gio_commit_tiep:
@@ -87,20 +92,26 @@ def publish_next(wait_until_due=False):
         time.sleep(min(60, max(1, giay_con_lai)))
         bay_gio = datetime.now(TIMEZONE)
 
-    tap_tin = cac_tap_tin.pop(0)
-    duong_dan = tap_tin["path"]
-    if not valid_target(duong_dan):
-        raise ValueError(f"Duong dan tap tin khong hop le: {duong_dan}")
+    soTapTinTrongDot = choose_batch_size(len(cac_tap_tin))
 
-    duong_dan_day_du = ROOT / duong_dan
-    if duong_dan_day_du.exists():
-        raise FileExistsError(f"Tap tin da ton tai, khong ghi de: {duong_dan}")
-    duong_dan_day_du.parent.mkdir(parents=True, exist_ok=True)
-    duong_dan_day_du.write_text(tap_tin["content"], encoding="utf-8")
+    loTapTin = cac_tap_tin[:soTapTinTrongDot]
+    del cac_tap_tin[:soTapTinTrongDot]
+    cacDuongDan = []
+    for tap_tin in loTapTin:
+        duong_dan = tap_tin["path"]
+        if not valid_target(duong_dan):
+            raise ValueError(f"Duong dan tap tin khong hop le: {duong_dan}")
+
+        duong_dan_day_du = ROOT / duong_dan
+        if duong_dan_day_du.exists():
+            raise FileExistsError(f"Tap tin da ton tai, khong ghi de: {duong_dan}")
+        duong_dan_day_du.parent.mkdir(parents=True, exist_ok=True)
+        duong_dan_day_du.write_text(tap_tin["content"], encoding="utf-8")
+        cacDuongDan.append(duong_dan)
 
     if cac_tap_tin:
         hang_doi["next_commit_at"] = (
-            bay_gio + wait_before_file(cac_tap_tin[0]["path"])
+            bay_gio + timedelta(minutes=30)
         ).isoformat()
         (ROOT / QUEUE_PATH).write_text(
             json.dumps(hang_doi, ensure_ascii=False, indent=2) + "\n",
@@ -111,7 +122,7 @@ def publish_next(wait_until_due=False):
         (ROOT / WORKFLOW_PATH).unlink()
         (ROOT / SCRIPT_PATH).unlink()
 
-    git("add", "--", duong_dan)
+    git("add", "--", *cacDuongDan)
     if cac_tap_tin:
         git("add", "--", str(QUEUE_PATH))
     else:
@@ -122,12 +133,12 @@ def publish_next(wait_until_due=False):
     git(
         "commit",
         "-m",
-        f"Add {Path(duong_dan).parent.name} {Path(duong_dan).name}",
+        f"Add queued files: {', '.join(Path(duong_dan).name for duong_dan in cacDuongDan)}",
         "-m",
         "Co-authored-by: copilot-swe-agent[bot] <198982749+Copilot@users.noreply.github.com>",
     )
     git("push", "origin", "HEAD:master")
-    print(f"Da commit {duong_dan}.")
+    print(f"Da commit {len(cacDuongDan)} tap tin: {', '.join(cacDuongDan)}.")
 
 
 if __name__ == "__main__":
