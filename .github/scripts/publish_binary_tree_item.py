@@ -15,6 +15,7 @@ TIMEZONE = ZoneInfo("Asia/Ho_Chi_Minh")
 TARGET_PREFIXES = {
     Path("500_Bai_code_thieu_nhi/Binary Tree"),
     Path("500_Bai_code_thieu_nhi/BST"),
+    Path("500_Bai_code_thieu_nhi/Linked List"),
 }
 
 
@@ -121,7 +122,7 @@ def publish_next(wait_until_due=False):
     git(
         "commit",
         "-m",
-        f"Add Binary Tree {Path(duong_dan).name}",
+        f"Add {Path(duong_dan).parent.name} {Path(duong_dan).name}",
         "-m",
         "Co-authored-by: copilot-swe-agent[bot] <198982749+Copilot@users.noreply.github.com>",
     )

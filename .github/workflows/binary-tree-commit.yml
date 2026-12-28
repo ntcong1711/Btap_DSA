@@ -1,4 +1,4 @@
-name: Binary Tree and BST queued commits
+name: Data Structures queued commits
 
 on:
   workflow_dispatch:
